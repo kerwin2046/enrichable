@@ -8,7 +8,7 @@ export const REQUIRED_PROVIDERS = ['context', 'openai'] as const satisfies reado
 
 export const PROVIDER_INFO: Record<Provider, { name: string; logo: string; description: string; link: string; placeholder: string; verifiable: boolean }> = {
 	context: { name: 'Context.dev', logo: '/providers/context.svg', description: 'Web search, company and people data, logos', link: CONTEXT_API_KEYS_URL, placeholder: 'ctxt_…', verifiable: true },
-	openai: { name: 'OpenAI', logo: '/providers/openai.svg', description: 'AI columns, research, and Find rows', link: 'https://platform.openai.com/api-keys', placeholder: 'sk-…', verifiable: true },
+	openai: { name: 'OpenAI', logo: '/providers/openai.svg', description: 'AI columns, research, and Find rows. Also the key for a compatible endpoint.', link: 'https://platform.openai.com/api-keys', placeholder: 'sk-…', verifiable: true },
 	typesafe: { name: 'TypeSafe', logo: '/providers/typesafe.png', description: 'Calibrated yes/no and category answers', link: 'https://console.typesafe.ai/', placeholder: 'ts_…', verifiable: true },
 	hunter: { name: 'Hunter', logo: '/providers/hunter.png', description: 'Find and verify work emails', link: 'https://hunter.io/api-keys', placeholder: 'Paste your API key', verifiable: true },
 	prospeo: { name: 'Prospeo', logo: '/providers/prospeo.png', description: 'Work emails, mobile numbers, and person data', link: 'https://app.prospeo.io/', placeholder: 'Paste your API key', verifiable: true },

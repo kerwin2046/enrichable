@@ -10,20 +10,20 @@ type ModelOption = { value: string; label: string; detail: string };
 const AUTOMATIC: ModelOption = { value: 'decisions', label: 'Automatic (recommended)', detail: 'Calibrated yes/no and category answers' };
 
 /** Suggested models plus the current one matching `query`; a typed model ID is offered when nothing matches it exactly. */
-function modelOptions(value: string, query: string, classifier: boolean): ModelOption[] {
-	const models = new Set([...SUGGESTED_MODELS, value === 'decisions' ? '' : value].filter(Boolean));
-	const options = [...(classifier ? [AUTOMATIC] : []), ...[...models].map((model) => ({ value: model, label: model, detail: 'OpenAI' }))]
+function modelOptions(value: string, query: string, classifier: boolean, suggestions: readonly string[], detail: string): ModelOption[] {
+	const models = new Set([...suggestions, value === 'decisions' ? '' : value].filter(Boolean));
+	const options = [...(classifier ? [AUTOMATIC] : []), ...[...models].map((model) => ({ value: model, label: model, detail }))]
 		.filter((option) => `${option.label} ${option.detail}`.toLowerCase().includes(query.toLowerCase()));
 	const custom = query.trim();
 	if (custom && /^[a-z0-9.\-_:/]+$/i.test(custom) && custom !== 'decisions' && !options.some((option) => option.value === custom)) options.push({ value: custom, label: custom, detail: 'Use model ID' });
 	return options;
 }
 
-export function ModelPicker({ id, value, onChange, classifier = false }: { id: string; value: string; onChange: (value: string) => void; classifier?: boolean }) {
+export function ModelPicker({ id, value, onChange, classifier = false, suggestions = SUGGESTED_MODELS, detail = 'OpenAI' }: { id: string; value: string; onChange: (value: string) => void; classifier?: boolean; suggestions?: readonly string[]; detail?: string }) {
 	const [open, setOpen] = useState(false);
 	const [query, setQuery] = useState('');
 	const [active, setActive] = useState(0);
-	const options = modelOptions(value, query, classifier);
+	const options = modelOptions(value, query, classifier, suggestions, detail);
 	const selected = classifier && value === 'decisions' ? AUTOMATIC.label : value;
 	const highlighted = Math.min(active, Math.max(0, options.length - 1));
 	function choose(next: string) { onChange(next); setOpen(false); setQuery(''); }
@@ -35,7 +35,7 @@ export function ModelPicker({ id, value, onChange, classifier = false }: { id: s
 			if (event.key === 'Enter' && open) { event.preventDefault(); if (options[highlighted]) choose(options[highlighted].value); }
 		}} />
 		<ChevronDown aria-hidden className="pointer-events-none absolute top-3 right-3 size-4 text-fg-subtle" />
-		{open && <div id={`${id}-models`} role="listbox" aria-label={classifier ? 'Classifier models' : 'OpenAI models'} className="absolute inset-x-0 top-full z-50 mt-1 max-h-56 overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-lg">
+		{open && <div id={`${id}-models`} role="listbox" aria-label={classifier ? 'Classifier models' : detail === 'OpenAI' ? 'OpenAI models' : 'Models'} className="absolute inset-x-0 top-full z-50 mt-1 max-h-56 overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-lg">
 			{options.length ? options.map((option, index) => <div key={option.value} id={`${id}-model-${index}`} role="option" aria-selected={value === option.value} onPointerDown={(event) => event.preventDefault()} onMouseEnter={() => setActive(index)} onClick={() => choose(option.value)} className={`flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-body-sm ${index === highlighted ? 'bg-neutral-5' : ''}`}><span className="min-w-0"><span className="block truncate text-fg">{option.label}</span><span className="block text-caption text-fg-subtle">{option.detail}</span></span>{value === option.value && <Check aria-hidden className="size-4 shrink-0 text-brand" />}</div>) : <p className="px-3 py-2 text-body-sm text-fg-subtle">No matching models</p>}
 		</div>}
 	</div>;

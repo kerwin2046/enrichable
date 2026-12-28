@@ -5,9 +5,10 @@ import { useEffect, useRef, useState } from 'react';
 import { accountStorageKey } from '@/lib/account-storage';
 import { importMyLocalSheets } from '@/lib/db';
 import type { Settings } from '@/lib/keys';
+import { applyModelEndpoint, CUSTOM_ENDPOINT, endpointIdFor, MODEL_ENDPOINT_CHOICES, modelSuggestions } from '@/lib/model-endpoints';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/dialog';
-import { Field, Input } from '@/components/ui/field';
+import { Field, Input, Select } from '@/components/ui/field';
 import { useToast } from '@/components/ui/toast';
 import { PageColumn, PageHeader } from './page-header';
 import { ModelPicker } from './model-picker';
@@ -91,20 +92,29 @@ const modelEdited = (draft: Partial<Settings> | null, settings: Settings) => (dr
 
 function ModelDefaults({ values, draft, onChange }: { values: Settings; draft: Partial<Settings> | null; onChange: (patch: Partial<Settings>) => void }) {
 	const { settings, server, connections } = useSettings();
+	const [customEndpoint, setCustomEndpoint] = useState(false);
 	const trialInUse = connections.openai.state === 'included';
 	const modelChanged = modelEdited(draft, settings);
 	const modelCheck = useVerification(values, modelChanged && !trialInUse && isReady(connections.openai) ? ['openai'] : [], { inference: true });
+	const endpointId = customEndpoint ? CUSTOM_ENDPOINT.id : endpointIdFor(values.openaiBaseUrl);
+	const endpoint = MODEL_ENDPOINT_CHOICES.find((item) => item.id === endpointId) ?? MODEL_ENDPOINT_CHOICES[0];
+	const suggestions = modelSuggestions(endpointId);
 	if (trialInUse) return <p className="text-body-sm text-fg-muted">Your workspace uses the included AI trial{server?.openaiTrial ? ` (${server.openaiTrial.model})` : ''}. Connect your own OpenAI key to choose models.</p>;
 	return <>
-		<Field label="AI model" help="Used for AI columns, research, and Find rows. Any OpenAI model ID works.">
-			{(id) => <ModelPicker id={id} value={values.model} onChange={(model) => onChange({ model })} />}
+		<Field label="Model endpoint" help="Official OpenAI uses the Responses API. Every other endpoint uses an OpenAI-compatible Chat Completions API. Paste that vendor's key in the OpenAI connection.">
+			{(id) => <Select id={id} value={endpointId} onValueChange={(next) => { setCustomEndpoint(next === CUSTOM_ENDPOINT.id); onChange(applyModelEndpoint(values, next)); }}>
+				{MODEL_ENDPOINT_CHOICES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+			</Select>}
+		</Field>
+		{endpointId !== 'openai' && <Field label="Endpoint URL" help="The vendor's OpenAI-compatible base URL. The OpenAI connection key is sent as a Bearer token.">
+			{(id) => <Input id={id} value={values.openaiBaseUrl} onChange={(event) => { setCustomEndpoint(false); onChange({ openaiBaseUrl: event.target.value.trim() }); }} placeholder="https://api.example.com/v1" spellCheck={false} />}
+		</Field>}
+		<Field label="AI model" help="Used for AI columns, research, and Find rows. Any OpenAI model ID works on the official endpoint. Other endpoints use that vendor's model ID.">
+			{(id) => <ModelPicker id={id} value={values.model} suggestions={suggestions} detail={endpoint.label} onChange={(model) => onChange({ model })} />}
 		</Field>
 		{modelChanged && <ModelCheckLine checking={modelCheck.checking} check={providerCheck(modelCheck.result, 'openai')} />}
 		<Field label="Yes/no and category answers" help="Automatic (recommended) uses calibrated decisions when TypeSafe is connected, and your AI model otherwise. Or pick a specific model.">
-			{(id) => <ModelPicker id={id} value={values.classifierModel} onChange={(classifierModel) => onChange({ classifierModel, preferJev: classifierModel === 'decisions' })} classifier />}
-		</Field>
-		<Field label="OpenAI-compatible base URL (optional)" help="Leave empty for OpenAI. Set it for Azure OpenAI, a proxy, or a local server; those use the Chat Completions API.">
-			{(id) => <Input id={id} value={values.openaiBaseUrl} onChange={(event) => onChange({ openaiBaseUrl: event.target.value.trim() })} placeholder="https://api.openai.com/v1" spellCheck={false} />}
+			{(id) => <ModelPicker id={id} value={values.classifierModel} suggestions={suggestions} detail={endpoint.label} onChange={(classifierModel) => onChange({ classifierModel, preferJev: classifierModel === 'decisions' })} classifier />}
 		</Field>
 	</>;
 }

@@ -46,7 +46,7 @@ test('pasted keys are checked automatically, never block saving, and models live
 	const modelHelp = page.getByRole('button', { name: 'About AI model', exact: true });
 	const tooltip = page.getByRole('tooltip');
 	await modelHelp.hover();
-	await expect(tooltip).toContainText('Any OpenAI model ID works.');
+	await expect(tooltip).toContainText('Any OpenAI model ID works on the official endpoint.');
 	await page.mouse.move(0, 0);
 	await expect(tooltip).toHaveCount(0);
 	await modelHelp.focus();
@@ -62,6 +62,15 @@ test('pasted keys are checked automatically, never block saving, and models live
 	expect(tooltipBounds!.x + tooltipBounds!.width).toBeLessThanOrEqual(390);
 	await page.mouse.move(0, 0);
 	await page.setViewportSize({ width: 1360, height: 900 });
+	await expect(page.getByRole('combobox', { name: 'Model endpoint', exact: true })).toHaveText('OpenAI');
+	await page.getByRole('combobox', { name: 'Model endpoint', exact: true }).click();
+	await page.getByRole('option', { name: 'DeepSeek', exact: true }).click();
+	await expect(page.getByLabel('Endpoint URL', { exact: true })).toHaveValue('https://api.deepseek.com/v1');
+	await expect(models).toHaveValue('deepseek-chat');
+	await page.getByRole('combobox', { name: 'Model endpoint', exact: true }).click();
+	await page.getByRole('option', { name: 'OpenAI', exact: true }).click();
+	await expect(page.getByLabel('Endpoint URL', { exact: true })).toHaveCount(0);
+	await expect(models).toHaveValue('gpt-6-luna');
 	await models.click();
 	await models.fill('gpt-5.5');
 	await page.getByRole('option', { name: 'gpt-5.5 OpenAI', exact: true }).click();
