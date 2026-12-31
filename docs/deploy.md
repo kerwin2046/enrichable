@@ -9,6 +9,25 @@ The README's **Deploy with Vercel** button opens a guided setup with Neon Postgr
 
 Self-hosted deployments use API keys. Context.dev organization sign-in is reserved for the official service. Neon Auth is not required. Realtime and MCP access are optional; see [Realtime](realtime.md) and [MCP setup](mcp.md).
 
+## Standard PostgreSQL and containers
+
+`DATABASE_DRIVER=postgres` uses the standard PostgreSQL driver for both application queries and migrations. Omit it or set `DATABASE_DRIVER=neon` to keep the default Neon transport. The app reads `DATABASE_URL`; migrations prefer `DATABASE_URL_UNPOOLED` when it is set, then `DATABASE_URL`. Use a dedicated database and least-privilege role; the schema is created in the `enrichable` schema.
+
+Build the image from the repository root:
+
+```bash
+docker build -t enrichable .
+```
+
+The container listens on `0.0.0.0:3000`. Run migrations as a separate one-shot command before starting or updating the app, with the same database configuration:
+
+```bash
+docker run --rm --env-file .env enrichable npm run db:migrate
+docker run --rm -p 3000:3000 --env-file .env enrichable
+```
+
+In Compose, use a separate migration service or `docker compose run --rm enrichable-migrate`; do not put migrations in the web process startup command. The migration remains a single transaction protected by the existing transaction-level advisory lock.
+
 ## Existing database or project
 
 Connect a dedicated Neon database to the Vercel project with the `DATABASE_URL` variable. If Neon also supplies `DATABASE_URL_UNPOOLED`, the migration runner prefers that connection. Use separate database branches for production and previews.

@@ -1,8 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDatabase, workspaceId, type Connection } from '../../src/lib/server/database';
+import { databaseDriver } from '../../src/lib/server/database-driver';
 import { WorkspaceError } from '../../src/lib/workspace';
 import type { Account } from '../../src/lib/auth-identity';
+
+test('database driver selection keeps Neon as the default and rejects unknown drivers', () => {
+	assert.equal(databaseDriver(undefined), 'neon');
+	assert.equal(databaseDriver('  '), 'neon');
+	assert.equal(databaseDriver('postgres'), 'postgres');
+	assert.equal(databaseDriver(' neon '), 'neon');
+	assert.throws(() => databaseDriver('mysql'), /DATABASE_DRIVER must be "neon" or "postgres"/);
+});
 
 const actor: Account = { issuer: 'https://database-tests.invalid', organization: { id: 'org', name: 'Org' }, user: { id: 'alice', email: 'alice@example.com', email_verified: true }, partition: 'alice' };
 

@@ -10,7 +10,7 @@ export type ModelEndpoint = {
 };
 
 /** OpenAI-compatible Chat Completions endpoints. The key stays in the OpenAI connection and is sent as a Bearer token. */
-export const MODEL_ENDPOINTS = [
+export const MODEL_ENDPOINTS: readonly ModelEndpoint[] = [
 	{ id: 'openai', label: 'OpenAI', baseUrl: '' },
 	{ id: 'deepseek', label: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
 	{ id: 'groq', label: 'Groq', baseUrl: 'https://api.groq.com/openai/v1' },

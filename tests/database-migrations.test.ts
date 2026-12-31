@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
-import { migrateDatabase } from '../scripts/database-migrations';
+import { migrateConfiguredDatabase, migrateDatabase, migratePostgresDatabase } from '../scripts/database-migrations';
 
 const transaction = (db: PGlite) => (statements: string[]) => db.transaction(async (tx) => {
 	for (const statement of statements) await tx.exec(statement);
@@ -47,6 +47,44 @@ test('migration setup rejects an empty migration directory before writing', asyn
 	let writes = 0;
 	await assert.rejects(migrateDatabase(async () => { writes++; }, directory), /No database migrations/);
 	assert.equal(writes, 0);
+});
+
+test('Postgres deployment migrations hold the advisory lock and all files in one transaction', async (t) => {
+	const directory = await mkdtemp(join(tmpdir(), 'enrichable-postgres-migration-'));
+	t.after(() => rm(directory, { recursive: true }));
+	await writeFile(join(directory, '001_schema.sql'), 'CREATE SCHEMA enrichable; CREATE TABLE enrichable.example (id int);');
+	const statements: string[] = [];
+	await migratePostgresDatabase({ async query(text) { statements.push(text); } }, directory);
+	assert.deepEqual(statements, [
+		'BEGIN',
+		"SELECT pg_advisory_xact_lock(hashtext('enrichable:migrations'))",
+		'CREATE SCHEMA enrichable',
+		'CREATE TABLE enrichable.example (id int)',
+		'COMMIT',
+	]);
+});
+
+test('a failed Postgres deployment migration rolls back and preserves the original error', async (t) => {
+	const directory = await mkdtemp(join(tmpdir(), 'enrichable-postgres-migration-failure-'));
+	t.after(() => rm(directory, { recursive: true }));
+	await writeFile(join(directory, '001_failure.sql'), 'SELECT missing_migration_function();');
+	const statements: string[] = [];
+	await assert.rejects(migratePostgresDatabase({
+		async query(text) {
+			statements.push(text);
+			if (text.includes('missing_migration_function')) throw new Error('migration exploded');
+		},
+	}, directory), /migration exploded/);
+	assert.deepEqual(statements, [
+		'BEGIN',
+		"SELECT pg_advisory_xact_lock(hashtext('enrichable:migrations'))",
+		'SELECT missing_migration_function()',
+		'ROLLBACK',
+	]);
+});
+
+test('migration driver selection rejects an unknown value before opening a connection', async () => {
+	await assert.rejects(migrateConfiguredDatabase('postgresql://unused', 'mysql', resolve('migrations')), /DATABASE_DRIVER must be "neon" or "postgres"/);
 });
 
 test('the deployment migration command exits unsuccessfully when storage is unconfigured', async (t) => {

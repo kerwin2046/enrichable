@@ -1,7 +1,9 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { neon, neonConfig, Pool, type NeonQueryFunction } from '@neondatabase/serverless';
+import { Pool as PostgresPool } from 'pg';
 import WebSocket from 'ws';
+import { databaseDriver } from './database-driver';
 import { lookup } from 'node:dns';
 import type { LookupFunction } from 'node:net';
 import { Agent, fetch as databaseFetch } from 'undici';
@@ -74,17 +76,35 @@ export function createDatabase(driver: Driver): Database {
 
 // Checked on first use, so requests that never touch storage work on deployments without it.
 function databaseUrl() {
-	if (!process.env.DATABASE_URL) throw new WorkspaceError('Cloud storage is not configured. Connect the Enrichable Neon database.', 503);
+	if (!process.env.DATABASE_URL) throw new WorkspaceError('Cloud storage is not configured. Connect the Enrichable database.', 503);
 	return process.env.DATABASE_URL;
 }
 
 /** Neon for the length of `run`: reads over HTTP, transactions over a WebSocket pool opened on first use and closed after. */
 export async function withDatabase<T>(run: (database: Database) => Promise<T>): Promise<T> {
 	let pool: Pool | undefined, http: NeonQueryFunction<false, false> | undefined;
+	let postgres: PostgresPool | undefined;
 	try {
+		if (databaseDriver(process.env.DATABASE_DRIVER) === 'postgres') {
+			postgres = new PostgresPool({ connectionString: databaseUrl(), max: 3, connectionTimeoutMillis: 10_000 });
+			const driver = postgres;
+			return await run(createDatabase({
+				connect: async () => {
+					const client = await driver.connect();
+					return {
+						query: async (text, values) => ({ rows: (await client.query(text, values)).rows }),
+						release: (error) => client.release(error),
+					};
+				},
+				read: async (text, values) => ({ rows: (await driver.query(text, values)).rows }),
+			}));
+		}
 		return await run(createDatabase({
 			connect: async () => (pool ??= new Pool({ connectionString: databaseUrl(), max: 3, connectionTimeoutMillis: 10_000 })).connect(),
 			read: async (text, values) => ({ rows: await (http ??= neon(databaseUrl())).query(text, values) }),
 		}));
-	} finally { await pool?.end().catch(() => {}); }
+	} finally {
+		await pool?.end().catch(() => {});
+		await postgres?.end().catch(() => {});
+	}
 }
